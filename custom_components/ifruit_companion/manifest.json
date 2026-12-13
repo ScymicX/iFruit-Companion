@@ -1,11 +1,21 @@
 {
   "domain": "ifruit_companion",
   "name": "iFruit Companion",
-  "codeowners": ["@ScymicX"],
+  "categories": [
+    "buttons_remotes"
+  ],
+  "codeowners": [
+    "@ScymicX"
+  ],
   "config_flow": true,
-  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
+  "dependencies": [
+    "frontend",
+    "http",
+    "panel_custom",
+    "websocket_api"
+  ],
   "documentation": "https://github.com/ScymicX/iFruit-Companion",
-  "issue_tracker": "https://github.com/ScymicX/iFruit-Companion/issues",
   "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/ScymicX/iFruit-Companion/issues",
   "version": "0.9.3"
 }

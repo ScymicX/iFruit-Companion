@@ -8,11 +8,13 @@ from aiohttp import web
 import voluptuous as vol
 from homeassistant.components import frontend, panel_custom, websocket_api as ws
 from homeassistant.components.http import HomeAssistantView, StaticPathConfig
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.storage import Store
 from .model import build, digest
 
 DOMAIN = "ifruit_companion"
 PATH = "ifruit-companion"
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass, config):

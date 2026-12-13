@@ -51,3 +51,7 @@ For a missing sidebar panel, check administrator access and refresh after restar
 ## Contribute
 
 Pull requests with focused improvements and tests are welcome. Use Python 3.10+ for the model tests and Go 1.25.5+ for the Windows client. Run `python -B Source/modeltest.py` from the repository root and `go test ./...` in Source/client. Build there on Windows x64 with `go build -trimpath -ldflags="-s -w" -o Companion.exe .`. Copy the executable beside the Windows app manifest and Setup.cmd. Never commit binaries, personalized layouts, logs or credentials. The optional Source/testha.py test requires Home Assistant Core with the repository root on PYTHONPATH.
+
+## License
+
+Licensed under GPL-3.0-or-later. See [LICENSE](LICENSE).
