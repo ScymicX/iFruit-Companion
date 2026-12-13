@@ -1,0 +1,1 @@
+{"schema_version":1,"slug":"ha_companion","name":"Home Assistant","version":"0.9.3","description":"Lights, thermostat, scenes and live status. Run Setup.cmd inside ha_companion.","runtime":"exe","entrypoint":"Companion.exe","autostart":false,"permissions":["network","local_config"]}

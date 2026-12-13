@@ -1,0 +1,11 @@
+{
+  "domain": "ifruit_companion",
+  "name": "iFruit Companion",
+  "codeowners": ["@ScymicX"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
+  "documentation": "https://github.com/ScymicX/iFruit-Companion",
+  "issue_tracker": "https://github.com/ScymicX/iFruit-Companion/issues",
+  "iot_class": "local_polling",
+  "version": "0.9.3"
+}
