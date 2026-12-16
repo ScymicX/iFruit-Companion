@@ -39,8 +39,7 @@ assert build(cfg)[1][0][0] is None
 for case in [
     [page] * 17,
     [page + [row("text")] * 7],
-    [page, page[1:]],
-    [page[:-1]] * 2,
+    [page, []],
     [[row("toggle", "lock.front")]],
     [[row("heading")]],
     [[row("button")] * 13],
@@ -124,7 +123,7 @@ for invalid in [
 if len(sys.argv) > 1:
     Path(sys.argv[1]).write_text(json.dumps(layout))
 print(
-    "Limits, shared rows, action order, unavailable devices and domain restrictions OK"
+    "Limits, independent rows, action order, unavailable devices and domain restrictions OK"
 )
 
 
@@ -168,3 +167,15 @@ assert actions[0][0] is None and actions[0][1] == (
 )
 assert build(dict(color="blue", pages=[new_page]))[1][0][:2] == [None, None]
 print("Charging, thermostat limits, layout mapping and optimistic slots OK")
+
+
+# A full first page needs no spare field for automatic navigation.
+first = [row("switch", "light.a")] + [row("text")] * 14
+second = first[:-1]
+hints = []
+screen, actions = build(dict(color="blue", pages=[first, second, [row("heading")]]), get, feedback=hints)
+assert screen["version"] == 3
+assert [len(p) for p in screen["pages"]] == [16, 15, 1]
+assert actions[0][0] == actions[1][0] == "next" and actions[2] == ["next"]
+assert hints[0] == {"1": 1}
+assert len(first) == 15

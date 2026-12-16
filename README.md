@@ -1,6 +1,6 @@
-# iFruit Companion 0.9.3
+# iFruit Companion 0.9.4
 
-Connect Home Assistant to the in-game iFruit phone on Windows with VODKA. This is an independent community project. The integration runs in Home Assistant and the Windows app talks to the [iFruit Store host](https://github.com/ScymicX/iFruit-Store/releases/tag/v0.2.0) over localhost. Use the offline iFruit-Demo.html to try the editor with sample devices.
+Connect Home Assistant to the in-game iFruit phone on Windows with VODKA. This is an independent community project. The integration runs in Home Assistant and the Windows app talks to the [iFruit Store host](https://github.com/ScymicX/iFruit-Store/releases/tag/v0.2.1) over localhost. Use the offline iFruit-Demo.html to try the editor with sample devices.
 
 ## Install the Home Assistant editor
 
@@ -11,7 +11,7 @@ Connect Home Assistant to the in-game iFruit phone on Windows with VODKA. This i
 
 ## Install the Windows app
 
-Close VODKA. Install the iFruit Store host DLL separately. Download [ha_companion.zip](https://github.com/ScymicX/iFruit-Companion/releases/download/v0.9.3/ha_companion.zip) from this project's release. Extract its contents into the folder shown below. Avoid a second nested ha_companion folder.
+Close VODKA. For independent layouts, install [ifruit_store.dll v0.2.1 (preview)](https://github.com/ScymicX/iFruit-Store/releases/download/v0.2.1/ifruit_store.dll) in `mods/` if your host is older. Existing Windows Companion 0.9.3 users can keep Companion.exe and run Setup.cmd after saving. Home Assistant shows a repair until a paired Windows client reports the saved independent layout. Download [ha_companion.zip](https://github.com/ScymicX/iFruit-Companion/releases/download/v0.9.3/ha_companion.zip) from this project's release. Extract its contents into the folder shown below. Avoid a second nested ha_companion folder.
 
 ~~~text
 VODKA/
@@ -40,7 +40,7 @@ If you use IFRUIT_DATA_DIR, put ha_companion under its apps folder. HACS updates
 - **Divider** separates sections. Leave the default name for a plain line. The native phone uses a text row for the line.
 - **Switch**, **State pill** and **Toggle with value** show a predicted state on press, then reconcile with Home Assistant. A failed request restores the last confirmed state. Wait for confirmation before pressing again. An offline device is not controllable.
 - **2–4 columns** group actions. Assign each numbered column a scene, script, button, toggle or page direction. Columns display static labels. Use **Appearance** to customize colors, spacing and individual buttons.
-- All pages share a layout. Add Next page before duplicating a page. Limits are 16 pages, 16 fields and 12 actions per page. Use Up and Down for rows, Left and Right for controls, A to confirm and B to exit.
+- **New page** starts empty. **Duplicate** copies the current page. Add at least one row before saving. Rows and button styles are independent. Pages without a Next page control automatically reserve one action for navigation. Independent pages require the v0.2.1 preview DLL or later and a fresh Setup.cmd sync. Limits are 16 pages, 16 fields and 12 actions per page. Use Up and Down for rows, Left and Right for controls, A to confirm and B to exit.
 
 ## Privacy and troubleshooting
 

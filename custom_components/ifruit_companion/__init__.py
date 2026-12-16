@@ -9,12 +9,36 @@ import voluptuous as vol
 from homeassistant.components import frontend, panel_custom, websocket_api as ws
 from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 from .model import build, digest
 
 DOMAIN = "ifruit_companion"
 PATH = "ifruit-companion"
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+def layout_shape(layout, cfg):
+    shape = digest([layout["version"], layout["rows"], layout["theme"], len(layout["pages"])])
+    if layout["version"] == 3:
+        types = [[row["type"] for row in page] for page in cfg["pages"]]
+        shape = digest([shape, layout["screens"], types])
+    elif any(r["type"] == "temperature" for r in cfg["pages"][0]):
+        shape = digest([shape, [r["type"] for r in cfg["pages"][0]]])
+    return shape
+
+
+def update_repair(hass, pending):
+    if pending:
+        ir.async_create_issue(
+            hass, DOMAIN, "windows_sync",
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="windows_sync",
+            learn_more_url="https://github.com/ScymicX/iFruit-Store/releases/tag/v0.2.1",
+        )
+    else:
+        ir.async_delete_issue(hass, DOMAIN, "windows_sync")
 
 
 async def async_setup(hass, config):
@@ -35,13 +59,14 @@ async def async_setup_entry(hass, entry):
     d = hass.data[DOMAIN]
     store = Store(hass, 1, DOMAIN + "." + entry.entry_id)
     d.update(store=store, data=await store.async_load() or {}, last=0)
+    update_repair(hass, d["data"].get("pending"))
     await panel_custom.async_register_panel(
         hass,
         PATH,
         "ifruit-editor",
         sidebar_title="iFruit Companion",
         sidebar_icon="mdi:cellphone-cog",
-        module_url="/ifruit-panel.js?v=093",
+        module_url="/ifruit-panel.js?v=094",
         require_admin=True,
     )
     return True
@@ -49,6 +74,7 @@ async def async_setup_entry(hass, entry):
 
 async def async_unload_entry(hass, entry):
     hass.data[DOMAIN].pop("data", None)
+    update_repair(hass, False)
     frontend.async_remove_panel(hass, PATH)
     return True
 
@@ -74,19 +100,30 @@ async def editor(hass, connection, msg):
         result = {}
         if op == "save":
             try:
-                build(msg["config"])
+                layout = build(msg["config"], unit=hass.config.units.temperature_unit)[0]
             except (KeyError, ValueError, TypeError, IndexError, AttributeError) as err:
                 connection.send_error(msg["id"], "invalid", str(err))
                 return
             data["config"] = msg["config"]
+            if layout["version"] == 3:
+                data["required_shape"] = layout_shape(layout, data["config"])
+            else:
+                data.pop("required_shape", None)
+                data.pop("confirmed_shape", None)
         if op in ("key", "revoke"):
             data.pop("hash", None)
+            data.pop("confirmed_shape", None)
             d["last"] = 0
             if op == "key":
                 result["key"] = secrets.token_urlsafe(32)
                 data["hash"] = digest(result["key"])
         if op != "get":
+            data["pending"] = bool(
+                data.get("hash") and data.get("required_shape")
+                and data["required_shape"] != data.get("confirmed_shape")
+            )
             await d["store"].async_save(data)
+            update_repair(hass, data["pending"])
             d["data"] = data
         connection.send_result(
             msg["id"],
@@ -94,6 +131,8 @@ async def editor(hass, connection, msg):
                 result,
                 config=data.get("config"),
                 paired="hash" in data,
+                pending=data.get("pending", False),
+                verified=bool(data.get("confirmed_shape")),
                 online=time.monotonic() - d["last"] < 20 and bool(d["last"]),
             ),
         )
@@ -127,17 +166,24 @@ class Client(HomeAssistantView):
         if data is not d.get("data"):
             raise web.HTTPConflict()
         layout, _ = build(cfg, unit=self.hass.config.units.temperature_unit)
-        shape = digest(
-            [layout["version"], layout["rows"], layout["theme"], len(layout["pages"])]
-        )
-        if any(r["type"] == "temperature" for r in cfg["pages"][0]):
-            shape = digest([shape, [r["type"] for r in cfg["pages"][0]]])
+        shape = layout_shape(layout, cfg)
         rev = digest(cfg)
         d["last"] = time.monotonic()
         if q.get("setup"):
             return web.json_response(dict(layout=layout, shape=shape))
         if q.get("shape") != shape:
             return web.json_response({"sync": True})
+
+        # Setup downloads the file before the host parses it. Only a runtime
+        # poll with the matching shape confirms the Windows side accepted it.
+        if data.get("pending") and data.get("required_shape") == shape and "action" not in q:
+            async with d["lock"]:
+                if data is not d.get("data"):
+                    raise web.HTTPConflict()
+                confirmed = dict(data, pending=False, confirmed_shape=shape)
+                await d["store"].async_save(confirmed)
+                d["data"] = confirmed
+                update_repair(self.hass, False)
 
         def current():
             feedback = []

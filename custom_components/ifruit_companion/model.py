@@ -112,26 +112,14 @@ def thermostat(state, entity, unit):
 
 def build(cfg, get=None, unit="°C", feedback=None):
     pages = cfg["pages"]
-    rows = [r["type"] for r in pages[0]]
-    if (
-        not 1 <= len(pages) <= 16
-        or not 1 <= len(rows) <= 16
-        or cfg["color"] not in COLORS
-    ):
+    if not 1 <= len(pages) <= 16 or cfg["color"] not in COLORS:
         raise ValueError("Check the theme and page count")
-    if any(t == "toggleCell" or (t not in TYPES and t not in COLUMNS) for t in rows):
-        raise ValueError("Unknown row type")
+    styles = cfg.get("pageButtons", [cfg.get("theme", {}).get("buttons", {})] * len(pages))
+    if not isinstance(styles, list) or len(styles) != len(pages):
+        raise ValueError("Check page button styles")
+    screens = []
     layout = dict(
         version=2,
-        rows=[
-            {
-                "divider": "text",
-                "status": "metric",
-                "temperature": "stepper",
-                "previous": "button",
-            }.get(t, t)
-            for t in rows
-        ],
         pages=[],
         theme=dict(
             background="night",
@@ -147,9 +135,13 @@ def build(cfg, get=None, unit="°C", feedback=None):
         ),
     )
     actions = []
-    for page in pages:
-        if [r["type"] for r in page] != rows:
-            raise ValueError("All pages must use the same layout")
+    for index, page in enumerate(pages):
+        if not 1 <= len(page) <= 16:
+            raise ValueError(f"Page {index + 1} needs 1–16 rows")
+        rows = [r["type"] for r in page]
+        if any(t == "toggleCell" or (t not in TYPES and t not in COLUMNS) for t in rows):
+            raise ValueError("Unknown row type")
+        native = {"divider": "text", "status": "metric", "temperature": "stepper", "previous": "button"}
         fields, keys = [], []
         hints = {}
         if feedback is not None:
@@ -169,6 +161,9 @@ def build(cfg, get=None, unit="°C", feedback=None):
                 controls.append(
                     dict(cell, type="toggleCell") if cell["type"] == "toggle" else cell
                 )
+        auto = len(pages) > 1 and not any(r["type"] == "button" for r in controls)
+        if auto:
+            keys.append("next")
         for r in controls:
             t, e, label = r["type"], r.get("id", ""), r["label"]
             domain = e.partition(".")[0]
@@ -276,14 +271,20 @@ def build(cfg, get=None, unit="°C", feedback=None):
                 keys.append("next")
             if t == "previous":
                 keys.append("previous")
-        if len(pages) > 1 and "next" not in keys:
-            raise ValueError("Add a navigation button to each page")
         if len(fields) > 16 or not 1 <= len(keys) <= 12:
-            raise ValueError("Use up to 16 fields and 1–12 actions")
+            raise ValueError(f"Page {index + 1} needs at most 16 fields and 1–12 actions including navigation")
+        validate_theme({"buttons": styles[index]}, len(keys) - int(auto))
+        screens.append(dict(rows=[native.get(t, t) for t in rows], auto=auto, buttons=styles[index]))
         layout["pages"].append(fields)
         actions.append(keys)
     theme = cfg.get("theme", {})
     validate_theme(theme, len(actions[0]))
+    layout["rows"] = screens[0]["rows"]
+    if screens[0]["auto"] or any(screen != screens[0] for screen in screens[1:]):
+        layout.update(version=3, screens=screens)
+        theme = {k: v for k, v in theme.items() if k != "buttons"}
+    elif screens[0]["buttons"]:
+        theme = dict(theme, buttons=screens[0]["buttons"])
     layout["theme"].update(theme)
     if get is None and len(json.dumps(layout).encode()) > 65536:
         raise ValueError("Shorten labels to fit the 64 KiB layout limit")

@@ -108,6 +108,9 @@ const style = `
 *{box-sizing:border-box}main{max-width:1280px;margin:auto;padding:24px}header,.bar,.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 h1,h2,p{margin:0}h1{font-size:23px;letter-spacing:-.7px}h2{font-size:16px;margin-bottom:12px}
 p,small,label{color:var(--secondary-text-color,#a2b3c5)}small{font-size:12px}label{display:block;margin:14px 0 5px}
+.upgrade{padding:14px 18px;margin-bottom:16px;border-left:4px solid var(--a);border-radius:8px;background:var(--card-background-color,#19222e)}
+.upgrade p{margin:4px 0 10px}.upgrade a{color:var(--a);font-weight:600;margin-right:12px}
+.report{color:inherit;text-decoration:none;padding:9px 12px;border:1px solid var(--divider-color,#415366);border-radius:10px}.report:hover,.report:focus-visible{border-color:var(--a)}
 header{margin-bottom:20px}.sp{flex:1}.grid{display:grid;grid-template-columns:1fr minmax(295px,1.08fr) 1fr;gap:16px;margin:16px 0;align-items:start}
 section,.bar,details{background:var(--card-background-color,#19222e);border:1px solid var(--divider-color,#324150);border-radius:18px;padding:18px}
 button,input,select{font:inherit;background:var(--secondary-background-color,#253447);border:1px solid transparent;color:inherit;padding:9px 12px;border-radius:10px;max-width:100%;min-width:0}
@@ -171,7 +174,10 @@ class IFruitEditor extends HTMLElement {
     try {
       this.status = await this.api("get");
       this.cfg = this.status.config || initial();
-      this.i = Math.min(this.i, this.rows.length - 1);
+      this.cfg.pageButtons ??= this.cfg.pages.map(() =>
+        structuredClone(this.cfg.theme?.buttons || {}),
+      );
+      if (this.cfg.theme) delete this.cfg.theme.buttons;
       this.draw();
     } catch (e) {
       this.loading = false;
@@ -198,13 +204,28 @@ class IFruitEditor extends HTMLElement {
       this.rows.reduce((a, r) => a + types[r.type][j], 0),
     );
   }
+  autoNext(page) {
+    return this.cfg.pages.length > 1 && !page.flatMap(cells).some((r) => r.type === "button");
+  }
+  upgradeNotice() {
+    if (this.status.verified && !this.status.pending) return "";
+    const pending = this.status.pending;
+    return `<section class="upgrade" role="status">
+      <strong>${pending ? "Waiting for your Windows setup" : "Independent pages require iFruit Store v0.2.1 or later"}</strong>
+      <p>HACS updates the editor. If you have an older DLL, close GTA and VODKA and replace <code>mods/ifruit_store.dll</code>. After saving your pages, run <code>mods/ifruit/apps/ha_companion/Setup.cmd</code>, press Enter to reuse your pairing and open Home Assistant in GTA.</p>
+      <a href="https://github.com/ScymicX/iFruit-Store/releases/download/v0.2.1/ifruit_store.dll" target="_blank" rel="noopener noreferrer">Download DLL (v0.2.1 preview)</a>
+      ${pending ? '<button id="verify">Check Windows setup</button>' : ""}
+    </section>`;
+  }
   draw() {
+    this.i = Math.max(0, Math.min(this.i, this.rows.length - 1));
+    if (!this.rows[this.i]?.cells?.[this.col]) this.col = 0;
     const [f, a] = this.count(),
       p = this.cfg.pages,
       row = this.rows[this.i],
       r = row?.cells?.[this.col] || row,
       domains = r && types[r.type][3];
-    const theme = this.cfg.theme || {};
+    const theme = { ...this.cfg.theme, buttons: this.cfg.pageButtons[this.n] };
     const appearance = {
       ...defaults,
       onAccent: this.cfg.color === "amber" ? "black" : "white",
@@ -228,15 +249,16 @@ class IFruitEditor extends HTMLElement {
           (_, i) => start + i,
         );
     const was = this.$("#pairing")?.open;
-    this.root.innerHTML = `<style>${style}</style><main><header><button id="menu" aria-label="Menu">☰</button><div><h1>iFruit Companion</h1><p>Home Assistant · Phone editor</p></div><div class="sp"></div><small>${this.status.online ? "Recently connected" : this.status.paired ? "Key active" : "Not paired"}</small><button class="save" id="save">Save</button></header>
- <div class="bar">${p.map((_, j) => `<button data-page="${j}" class="${j === this.n ? "sel" : ""}">${j + 1}</button>`).join("")}<button id="dup" ${p.length >= 16 ? "disabled" : ""}>+ Duplicate</button><button id="del" ${p.length === 1 ? "disabled" : ""}>Delete page</button><div class="sp"></div><strong>${f}/16 fields　 ${a}/12 actions　 ${p.length}/16 pages</strong></div>
+    this.root.innerHTML = `<style>${style}</style><main><header><button id="menu" aria-label="Menu">☰</button><div><h1>iFruit Companion</h1><p>Home Assistant · Phone editor</p></div><div class="sp"></div><small>${this.status.online ? "Recently connected" : this.status.paired ? "Key active" : "Not paired"}</small><a href="https://github.com/ScymicX/iFruit-Companion/issues/new" target="_blank" rel="noopener noreferrer" class="report">Report an issue ↗</a><button class="save" id="save">Save</button></header>
+ ${this.upgradeNotice()}
+ <div class="bar">${p.map((_, j) => `<button data-page="${j}" class="${j === this.n ? "sel" : ""}">${j + 1}</button>`).join("")}<button id="new" ${p.length >= 16 ? "disabled" : ""}>+ New page</button><button id="dup" ${p.length >= 16 ? "disabled" : ""}>+ Duplicate</button><button id="del" ${p.length === 1 ? "disabled" : ""}>Delete page</button><div class="sp"></div><strong>${f}/16 fields　 ${a + Number(this.autoNext(this.rows))}/12 actions　 ${p.length}/16 pages</strong></div>
  <div id="msg" role="status">${esc(this.note)}</div>
- <div class="grid"><section><h2>Layout</h2><p>All pages share the same row types and order.</p>
+ <div class="grid"><section><h2>Layout</h2><p>Page ${this.n + 1} · Edit this page only.${this.autoNext(this.rows) ? " Next page uses one action automatically." : ""}</p>
  ${this.rows.map((x, j) => `<div class="row"><button data-row="${j}" class="${j === this.i ? "sel" : ""}">${esc(rowName(x)) || "…"}</button><button aria-label="Move up" data-up="${j}" ${j ? "" : "disabled"}>↑</button><button aria-label="Move down" data-down="${j}" ${j === this.rows.length - 1 ? "disabled" : ""}>↓</button><button aria-label="Remove row" data-remove="${j}">×</button></div>`).join("")}
  <hr><h2>Add row</h2><div class="add">${Object.entries(types)
    .map(
      ([k, [name, x, y]]) =>
-       `<button data-add="${k}" title="${x} fields, ${y} actions" ${f + x > 16 || a + y > 12 ? "disabled" : ""}>+ ${name}</button>`,
+       `<button data-add="${k}" title="${x} fields, ${y} actions" ${f + x > 16 || a + y + Number(k !== "button" && this.autoNext(this.rows)) > 12 || this.rows.length >= 16 ? "disabled" : ""}>+ ${name}</button>`,
    )
    .join(
      "",
@@ -292,7 +314,7 @@ class IFruitEditor extends HTMLElement {
  <label>radius<input type="number" min="0" max="48" placeholder="Default" data-radius="${i}" value="${theme.buttons?.[i]?.radius ?? ""}"></label></div>`,
    )
    .join("")}
- </details><hr><p>After changing rows, appearance or the page count, close VODKA and run Setup.cmd in mods/ifruit/apps/ha_companion. Other changes sync automatically.</p></section></div>
+ </details><hr><p>Independent pages require iFruit Store v0.2.1 or later. After changing rows, appearance or the page count, close VODKA and run Setup.cmd in mods/ifruit/apps/ha_companion. Other changes sync automatically.</p></section></div>
  <details id="pairing" ${was ? "open" : ""}><summary>Pair Windows client</summary><p>Save your pages first. Use your HTTPS address if available. Generating a new key revokes the previous one.</p><input id="url" aria-label="Home Assistant URL" value="${esc(this.url || location.origin)}"><button id="key">Generate pairing string</button><button id="revoke">Revoke access</button><button id="check">Check connection</button><div id="out"></div></details></main>`;
     const each = (k, cb) =>
       this.root
@@ -304,7 +326,7 @@ class IFruitEditor extends HTMLElement {
       this.change();
     };
     const settings = () => (this.cfg.theme ??= {});
-    const buttonStyle = (i) => ((settings().buttons ??= {})[i] ??= {});
+    const buttonStyle = (i) => (this.cfg.pageButtons[this.n][i] ??= {});
     for (const [attr, target] of [
       ["theme", settings],
       ...indices.map((i) => ["key" + i, () => buttonStyle(i)]),
@@ -331,7 +353,7 @@ class IFruitEditor extends HTMLElement {
       );
       const removed = styles.splice(index, 1)[0];
       if (delta) styles.splice(index + delta, 0, removed);
-      theme.buttons = Object.fromEntries(
+      this.cfg.pageButtons[this.n] = Object.fromEntries(
         styles
           .flat()
           .map((v, i) => [i, v])
@@ -363,19 +385,17 @@ class IFruitEditor extends HTMLElement {
     });
     each("add", (t) => {
       this.col = 0;
-      p.forEach((page) =>
-        page.push(
-          widths[t]
-            ? {
-                type: t,
-                cells: Array.from({ length: widths[t] }, (_, k) => ({
-                  type: "primary",
-                  label: "Key " + (k + 1),
-                  id: "",
-                })),
-              }
-            : { type: t, label: types[t][0], id: "" },
-        ),
+      this.rows.push(
+        widths[t]
+          ? {
+              type: t,
+              cells: Array.from({ length: widths[t] }, (_, k) => ({
+                type: "primary",
+                label: "Key " + (k + 1),
+                id: "",
+              })),
+            }
+          : { type: t, label: types[t][0], id: "" },
       );
       this.i = this.rows.length - 1;
       this.change();
@@ -387,26 +407,31 @@ class IFruitEditor extends HTMLElement {
       each(k, (j) => {
         j = +j;
         restyleRows(j, d);
-        p.forEach((page) => page.splice(j + d, 0, page.splice(j, 1)[0]));
+        this.rows.splice(j + d, 0, this.rows.splice(j, 1)[0]);
         this.col = 0;
         this.i = j + d;
         this.change();
       });
     each("remove", (j) => {
-      if (p.length > 1 && !confirm("Remove this row from every page?")) return;
       restyleRows(+j, 0);
-      p.forEach((page) => page.splice(+j, 1));
+      this.rows.splice(+j, 1);
       this.col = 0;
       this.i = Math.max(0, Math.min(+j, this.rows.length - 1));
       this.change();
     });
-    this.bind("#dup", () => {
-      p.push(structuredClone(this.rows));
+    const addPage = (duplicate) => {
+      if (p.length >= 16) return;
+      this.cfg.pageButtons.push(duplicate ? structuredClone(this.cfg.pageButtons[this.n]) : {});
+      p.push(duplicate ? structuredClone(this.rows) : []);
+      this.i = this.col = 0;
       this.n = p.length - 1;
       this.change();
-    });
+    };
+    this.bind("#new", () => addPage(false));
+    this.bind("#dup", () => addPage(true));
     this.bind("#del", () => {
       if (confirm("Delete this page?")) {
+        this.cfg.pageButtons.splice(this.n, 1);
         p.splice(this.n, 1);
         this.n = 0;
         this.change();
@@ -437,6 +462,15 @@ class IFruitEditor extends HTMLElement {
           if (k === "label") this.$(".row .sel").textContent = rowName(row);
         };
     }
+    this.bind("#verify", async () => {
+      try {
+        this.status = await this.api("get");
+        this.note = this.status.pending ? "Waiting for the in-game phone to connect." : "Windows setup checked.";
+        this.draw();
+      } catch (e) {
+        this.$("#msg").textContent = e.message;
+      }
+    });
     this.bind("#save", () => this.save());
     this.$("#url").oninput = (e) => (this.url = e.target.value);
     for (const op of ["key", "revoke", "check"])
@@ -445,14 +479,16 @@ class IFruitEditor extends HTMLElement {
   }
   async save() {
     try {
-      if (!this.count()[1]) throw Error("Add at least one interactive row.");
-      if (
-        this.cfg.pages.length > 1 &&
-        this.cfg.pages.some(
-          (page) => !page.flatMap(cells).some((r) => r.type === "button"),
-        )
-      )
-        throw Error("Add a Next page button.");
+      for (const [j, page] of this.cfg.pages.entries()) {
+        const actions = page.reduce((a, r) => a + types[r.type][2], Number(this.autoNext(page)));
+        if (!page.length || !actions || actions > 12) {
+          this.n = j;
+          this.draw();
+          if (!page.length) throw Error("Add a row to page " + (j + 1) + ".");
+          if (!actions) throw Error("Add at least one interactive row.");
+          throw Error("Free one action on page " + (j + 1) + " for navigation.");
+        }
+      }
       for (const [j, page] of this.cfg.pages.entries())
         for (const [i, row] of page.entries())
           for (const [col, r] of cells(row).entries()) {
@@ -487,7 +523,9 @@ class IFruitEditor extends HTMLElement {
             }
           }
       this.status = await this.api("save", { config: this.cfg });
-      this.note = "Saved in Home Assistant";
+      this.note = this.status.pending
+        ? "Saved. Sync your pages with Setup.cmd before restarting GTA."
+        : "Saved in Home Assistant";
       this.draw();
     } catch (e) {
       this.$("#msg").textContent = e.message;
@@ -541,6 +579,7 @@ class IFruitEditor extends HTMLElement {
       ...defaults,
       onAccent: this.cfg.color === "amber" ? "black" : "white",
       ...this.cfg.theme,
+      buttons: this.cfg.pageButtons[this.n],
     };
     const phone = this.$(".phone");
     for (const [name, key] of Object.entries({
@@ -631,8 +670,15 @@ class IFruitEditor extends HTMLElement {
           : render(r, j),
       )
       .join("");
+    if (this.autoNext(this.rows))
+      box.insertAdjacentHTML("afterbegin", '<button class="button" data-next>Next page</button>');
     box.querySelectorAll("button").forEach((el) => {
       el.onclick = () => {
+        if (el.hasAttribute("data-next")) {
+          this.n = (this.n + 1) % this.cfg.pages.length;
+          this.draw();
+          return;
+        }
         const { j, k, d } = el.dataset;
         const r = cells(this.rows[j])[k],
           s = this.h.states[r.id];

@@ -17,5 +17,5 @@
   "documentation": "https://github.com/ScymicX/iFruit-Companion",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/ScymicX/iFruit-Companion/issues",
-  "version": "0.9.3"
+  "version": "0.9.4"
 }
