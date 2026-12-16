@@ -13,7 +13,7 @@
   "issues": {
     "windows_sync": {
       "title": "Finish syncing iFruit Companion on Windows",
-      "description": "The in-game phone has not confirmed your independent pages. Close GTA and VODKA. For iFruit Store versions older than 0.2.1, [download ifruit_store.dll](https://github.com/ScymicX/iFruit-Store/releases/download/v0.2.1/ifruit_store.dll) and replace the file in `VODKA/mods/`. Run `mods/ifruit/apps/ha_companion/Setup.cmd` and press Enter to reuse your pairing. Start VODKA and open Home Assistant on the phone. This warning clears when the Windows client connects with the saved layout."
+      "description": "The in-game phone has not confirmed your independent pages. Close GTA and VODKA. For iFruit Store versions older than 0.2.1, [download ifruit_store.dll]({download_url}) and replace the file in `VODKA/mods/`. Run `mods/ifruit/apps/ha_companion/Setup.cmd` and press Enter to reuse your pairing. Start VODKA and open Home Assistant on the phone. This warning clears when the Windows client connects with the saved layout."
     }
   }
 }

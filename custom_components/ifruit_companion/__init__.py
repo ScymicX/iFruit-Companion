@@ -35,6 +35,9 @@ def update_repair(hass, pending):
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
             translation_key="windows_sync",
+            translation_placeholders={
+                "download_url": "https://github.com/ScymicX/iFruit-Store/releases/download/v0.2.1/ifruit_store.dll",
+            },
             learn_more_url="https://github.com/ScymicX/iFruit-Store/releases/tag/v0.2.1",
         )
     else:
